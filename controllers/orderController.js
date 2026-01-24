@@ -130,34 +130,6 @@ export const verifyStripe = async (req, res) => {
   }
 };
 
-export const placeOrderRazorpay = async (req, res) => {
-  const { items, amount, address } = req.body;
-  const userId = req.userId;
-
-  const newOrder = await orderModel.create({
-    userId,
-    items,
-    amount,
-    address,
-    paymentMethod: "Razorpay",
-    payment: false,
-    date: Date.now(),
-  });
-
-  const options = {
-    amount: amount * 100,
-    currency: "INR",
-    receipt: newOrder._id.toString(),
-  };
-
-  razorpayInstance.orders.create(options, (err, order) => {
-    res.json({
-      success: true,
-      order,
-      mongoOrderId: newOrder._id,
-    });
-  });
-};
 
 export const verifyRazorpay = async (req, res) => {
   try {
@@ -194,6 +166,61 @@ export const verifyRazorpay = async (req, res) => {
     res.json({ success: false, message: error.message });
   }
 };
+
+export const placeOrderRazorpay = async (req, res) => {
+  try {
+    const { items, amount, address } = req.body;
+    const userId = req.userId;
+
+    if (!items || items.length === 0) {
+      return res.json({ success: false, message: "Cart is empty" });
+    }
+
+    if (!amount || amount <= 0) {
+      return res.json({ success: false, message: "Invalid amount" });
+    }
+
+    const newOrder = await orderModel.create({
+      userId,
+      items,
+      amount,
+      address,
+      paymentMethod: "Razorpay",
+      payment: false,
+      date: Date.now(),
+    });
+
+    const options = {
+      amount: Math.round(amount * 100), 
+      currency: "INR",
+      receipt: newOrder._id.toString(),
+    };
+
+    razorpayInstance.orders.create(options, (err, order) => {
+      if (err || !order) {
+        console.log("Razorpay Error:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Failed to create Razorpay order",
+        });
+      }
+
+      res.json({
+        success: true,
+        order,
+        mongoOrderId: newOrder._id,
+      });
+    });
+
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Razorpay order failed",
+    });
+  }
+};
+
 
 export const userOrders = async (req, res) => {
   try {
